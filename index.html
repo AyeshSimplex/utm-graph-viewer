@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <!-- =============================================
+       UTM Data Analyzer — Engineering Graph Generator
+       A complete client-side web application for analyzing
+       Universal Testing Machine data and generating
+       professional interactive engineering graphs.
+       ============================================= -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Upload UTM test data files and automatically generate professional engineering graphs. Supports Instron, Shimadzu, MTS, Zwick/Roell, and more.">
+  <meta name="keywords" content="UTM, Universal Testing Machine, Stress Strain, Engineering Graph, Material Testing">
+  <title>UTM Data Analyzer — Engineering Graph Generator</title>
+
+  <!-- Favicon (inline SVG) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect rx='18' width='100' height='100' fill='%233b82f6'/><text x='50' y='72' font-size='55' font-weight='800' text-anchor='middle' fill='white'>U</text></svg>">
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- External Libraries (CDN) -->
+  <!-- Plotly.js — Interactive scientific charts with WebGL support -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <!-- jsPDF — Client-side PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- =============================================
+       HEADER
+       ============================================= -->
+  <header class="app-header">
+    <div class="app-logo">
+      <div class="app-logo-icon">U</div>
+      <div class="app-logo-text">
+        <span class="app-logo-title">UTM Data Analyzer</span>
+        <span class="app-logo-subtitle">Engineering Graph Generator</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="theme-toggle" id="themeToggle" title="Toggle dark/light mode" aria-label="Toggle theme">
+        <div class="theme-toggle-track">
+          <span id="sunIcon">☀️</span>
+          <span id="moonIcon">🌙</span>
+        </div>
+        <div class="theme-toggle-knob"></div>
+      </button>
+    </div>
+  </header>
+
+  <!-- =============================================
+       MAIN CONTENT
+       ============================================= -->
+  <main class="app-main">
+
+    <!-- ==========================================
+         UPLOAD SECTION
+         ========================================== -->
+    <section class="upload-section" id="uploadSection">
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-zone-icon">
+          <svg viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <h2 class="drop-zone-title">Drop your UTM data file here</h2>
+        <p class="drop-zone-subtitle">or click anywhere to browse your files</p>
+        <div class="drop-zone-formats">
+          <span class="format-tag">.TXT</span>
+          <span class="format-tag">.CSV</span>
+          <span class="format-tag">.DAT</span>
+          <span class="format-tag">.TSV</span>
+          <span class="format-tag">.ASC</span>
+        </div>
+        <input type="file" id="fileInput" accept=".txt,.csv,.dat,.tsv,.asc,.raw" aria-label="Upload UTM data file">
+      </div>
+    </section>
+
+    <!-- ==========================================
+         LOADING OVERLAY
+         ========================================== -->
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="loading-card">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">Processing data…</p>
+        <p class="loading-subtext" id="loadingSubtext">0%</p>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="loadingProgressBar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         DASHBOARD (Hidden until file is loaded)
+         ========================================== -->
+    <section class="dashboard" id="dashboard">
+
+      <!-- ---- Info Row: File Info + Column Mapping ---- -->
+      <div class="dashboard-info-row">
+
+        <!-- File Information Panel -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">📄</span>
+              File Information
+            </h2>
+          </div>
+          <div class="file-info-grid">
+            <div class="file-info-item">
+              <span class="file-info-label">File Name</span>
+              <span class="file-info-value" id="infoFileName">—</span>
+            </div>
+            <div class="file-info-item">
+              <span class="file-info-label">File Size</span>
+              <span class="file-info-value" id="infoFileSize">—</span>
+            </div>
+            <div class="file-info-item">
+              <span class="file-info-label">Format</span>
+              <span class="file-info-value" id="infoFileType">—</span>
+            </div>
+            <div class="file-info-item">
+              <span class="file-info-label">Delimiter</span>
+              <span class="file-info-value" id="infoDelimiter">—</span>
+            </div>
+            <div class="file-info-item">
+              <span class="file-info-label">Data Rows</span>
+              <span class="file-info-value" id="infoRows">—</span>
+            </div>
+            <div class="file-info-item">
+              <span class="file-info-label">Columns</span>
+              <span class="file-info-value" id="infoColumns">—</span>
+            </div>
+          </div>
+
+          <!-- File Metadata -->
+          <div style="margin-top: var(--space-4);">
+            <details>
+              <summary style="cursor: pointer; font-size: var(--text-sm); font-weight: 500; color: var(--text-secondary); user-select: none;">
+                📋 File Metadata
+              </summary>
+              <div class="metadata-list" id="metadataList" style="margin-top: var(--space-2);">
+                <p style="color: var(--text-muted); font-size: var(--text-sm);">No metadata</p>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Column Mapping Panel -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">🔗</span>
+              Column Mapping
+            </h2>
+            <span class="card-badge">Auto-Detected</span>
+          </div>
+          <div class="column-mapping-grid" id="columnMappingGrid">
+            <p style="color: var(--text-muted);">Upload a file to detect columns</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---- Chart Row ---- -->
+      <div class="dashboard-chart-row">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">📊</span>
+              Engineering Graph
+            </h2>
+          </div>
+
+          <!-- Chart Controls -->
+          <div class="chart-controls">
+            <!-- Graph Type -->
+            <div class="control-group">
+              <label class="control-label" for="graphTypeSelect">Graph</label>
+              <select class="control-select" id="graphTypeSelect">
+                <option value="stress-strain">Stress vs Strain</option>
+              </select>
+            </div>
+
+            <div class="control-separator"></div>
+
+            <!-- Grid Toggle -->
+            <div class="control-group">
+              <label class="control-label">Grid</label>
+              <div class="control-toggle active" id="gridToggle" title="Toggle grid" role="switch" aria-checked="true" tabindex="0"></div>
+            </div>
+
+            <!-- Markers Toggle -->
+            <div class="control-group">
+              <label class="control-label">Markers</label>
+              <div class="control-toggle" id="markersToggle" title="Toggle data markers" role="switch" aria-checked="false" tabindex="0"></div>
+            </div>
+
+            <!-- Annotations Toggle -->
+            <div class="control-group">
+              <label class="control-label">Points</label>
+              <div class="control-toggle active" id="annotationsToggle" title="Toggle engineering points" role="switch" aria-checked="true" tabindex="0"></div>
+            </div>
+
+            <div class="control-separator"></div>
+
+            <!-- Line Color -->
+            <div class="control-group">
+              <label class="control-label" for="lineColorPicker">Color</label>
+              <input type="color" class="control-color" id="lineColorPicker" value="#3b82f6" title="Line color">
+            </div>
+
+            <!-- Line Width -->
+            <div class="control-group">
+              <label class="control-label" for="lineWidthRange">Width</label>
+              <input type="range" class="control-range" id="lineWidthRange" min="0.5" max="5" step="0.5" value="2" title="Line width">
+            </div>
+
+            <div class="control-separator"></div>
+
+            <!-- Reset Zoom -->
+            <button class="btn btn-sm" id="resetZoomBtn" title="Reset zoom to fit all data">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+                <polyline points="1 4 1 10 7 10"/>
+              </svg>
+              Reset Zoom
+            </button>
+          </div>
+
+          <!-- Plotly Chart Container -->
+          <div class="chart-container" id="plotlyChart">
+            <div class="chart-empty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M3 3v18h18"/>
+                <path d="M7 16l4-8 4 4 5-9"/>
+              </svg>
+              <p>Upload a data file to generate a graph</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---- Analysis Row: Results + Data Preview ---- -->
+      <div class="dashboard-analysis-row">
+
+        <!-- Engineering Results Panel -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">🔬</span>
+              Engineering Results
+            </h2>
+          </div>
+          <div class="results-grid" id="resultsGrid">
+            <p style="color: var(--text-muted); text-align: center; padding: var(--space-4);">
+              Results will appear after data is loaded
+            </p>
+          </div>
+        </div>
+
+        <!-- Data Preview Table -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">📋</span>
+              Data Preview
+            </h2>
+            <span class="card-badge">First 100 Rows</span>
+          </div>
+          <div class="data-table-wrapper" id="dataTableWrapper">
+            <p style="color: var(--text-muted); text-align: center; padding: var(--space-8);">
+              No data loaded
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---- Export Section ---- -->
+      <div class="export-section">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="card-title-icon">💾</span>
+              Export
+            </h2>
+          </div>
+          <div class="export-grid">
+
+            <!-- PNG -->
+            <button class="export-btn" id="exportPNG" title="Export chart as PNG image">
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>
+              <span class="export-label">
+                <span class="export-format">PNG</span>
+                <span class="export-desc">High-res image</span>
+              </span>
+            </button>
+
+            <!-- JPG -->
+            <button class="export-btn" id="exportJPG" title="Export chart as JPEG image">
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>
+              <span class="export-label">
+                <span class="export-format">JPG</span>
+                <span class="export-desc">Compressed image</span>
+              </span>
+            </button>
+
+            <!-- SVG -->
+            <button class="export-btn" id="exportSVG" title="Export chart as SVG vector">
+              <svg viewBox="0 0 24 24">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+                <polyline points="2 17 12 22 22 17"/>
+                <polyline points="2 12 12 17 22 12"/>
+              </svg>
+              <span class="export-label">
+                <span class="export-format">SVG</span>
+                <span class="export-desc">Scalable vector</span>
+              </span>
+            </button>
+
+            <!-- PDF -->
+            <button class="export-btn" id="exportPDF" title="Export full report as PDF">
+              <svg viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <polyline points="10 9 9 9 8 9"/>
+              </svg>
+              <span class="export-label">
+                <span class="export-format">PDF</span>
+                <span class="export-desc">Full report</span>
+              </span>
+            </button>
+
+            <!-- CSV -->
+            <button class="export-btn" id="exportCSV" title="Export processed data as CSV">
+              <svg viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span class="export-label">
+                <span class="export-format">CSV</span>
+                <span class="export-desc">Spreadsheet data</span>
+              </span>
+            </button>
+
+          </div>
+        </div>
+      </div>
+
+    </section><!-- /dashboard -->
+
+  </main>
+
+  <!-- =============================================
+       FOOTER
+       ============================================= -->
+  <footer class="app-footer">
+    <p>UTM Data Analyzer — Supports Instron, Shimadzu, MTS, Zwick/Roell, Tinius Olsen, and more</p>
+    <p>All processing runs locally in your browser. No data is uploaded to any server.</p>
+  </footer>
+
+  <!-- =============================================
+       TOAST CONTAINER
+       ============================================= -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- =============================================
+       APPLICATION SCRIPTS
+       Load order: modules first, then main app
+       ============================================= -->
+  <script src="js/fileParser.js"></script>
+  <script src="js/columnMapper.js"></script>
+  <script src="js/dataProcessor.js"></script>
+  <script src="js/chartManager.js"></script>
+  <script src="js/exportManager.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>
